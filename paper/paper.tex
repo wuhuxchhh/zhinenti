@@ -43,7 +43,7 @@
 
 桌面办公与学习场景下，无标记手势交互具有明确需求。摄像头方案存在隐私顾虑\citep{padillalopez2015privacy}，毫米波雷达与专用近红外手势器件（如 APDS-9960）虽规避了图像采集，但需专用射频或红外 LED 阵列\citep{lien2016soli}，且需要匹配分类算法或特征工程\citep{rautaray2015vision}。本文聚焦一个相反方向的物理问题：能否将一台原本用于色温与照度测量的普通四通道硅光电二极管颜色传感器（TCS34725），在\textbf{无主动光源、无图像、无分类器}的约束下复用为短时序无标记手势识别器？
 
-该问题在物理上可分解为三个子问题：（i）手部进入传感器视场时，可见光波段反射率的时序调制能否被四通道窄带光电二极管稳定地检出；（ii）该调制的形式化模型是什么；（iii）在哪些物理条件下该方法会失效。已有 RGBC 复用研究多用于静态色温/照度测量或长时序光照估计，未见将 RGBC 短时序方差用于无标记手势识别的同行评议工作。皮肤光学经典文献\citep{andersonparrish1981}与辐射度学教材\citep{bornwolf1999}为本文的物理建模提供基础，APDS-9960 等专用器件的差异在于其内置红外 LED 阵列与方向光电二极管，与本文的"纯 RGBC 无主动光源"形成本质区别。
+该问题在物理上可分解为三个子问题：（i）手部进入传感器视场时，可见光波段反射率的时序调制能否被四通道窄带光电二极管稳定地检出；（ii）该调制的形式化模型是什么；（iii）在哪些物理条件下该方法会失效。已有 RGBC 复用研究多用于静态色温/照度测量或长时序光照估计，未见将 RGBC 短时序方差用于无标记手势识别的同行评议工作。皮肤光学经典文献\citep{andersonparrish1981}与辐射度学教材\citep{bornwolf1999}为本文的物理建模提供基础，APDS-9960 等专用器件的差异在于其内置红外 LED 阵列与方向光电二极管，与本文的“纯 RGBC 无主动光源”形成本质区别。
 
 本文的主要贡献如下：
 \begin{itemize}[leftmargin=1.5em]
@@ -82,7 +82,7 @@ TCS34725 内部包含四个硅光电二极管，分别覆盖红（R，约 600--7
 V_c(t)=\int_{\lambda} S_c(\lambda)\Bigl[I_{\mathrm{amb}}(\lambda)+I_{\mathrm{amb}}(\lambda)\,\rho(\lambda)\cos\theta(t)\Bigr]\mathrm{d}\lambda.
 \label{eq:Vc}
 \end{equation}
-式~\eqref{eq:Vc} 的物理含义是：通道读数等于"环境光直接辐照分量"与"手部反射分量"的加权积分，二者均按通道光谱响应加权。定义
+式~\eqref{eq:Vc} 的物理含义是：通道读数等于“环境光直接辐照分量”与“手部反射分量”的加权积分，二者均按通道光谱响应加权。定义
 \begin{equation}
 \alpha_c=\int_{\lambda} S_c(\lambda)\,I_{\mathrm{amb}}(\lambda)\,\mathrm{d}\lambda,\quad
 \beta_c=\int_{\lambda} S_c(\lambda)\,I_{\mathrm{amb}}(\lambda)\,\rho(\lambda)\,\mathrm{d}\lambda,
@@ -93,7 +93,7 @@ V_c(t)=\int_{\lambda} S_c(\lambda)\Bigl[I_{\mathrm{amb}}(\lambda)+I_{\mathrm{amb
 V_c(t)=\alpha_c+\beta_c\cos\theta(t).
 \label{eq:Vc_simple}
 \end{equation}
-式~\eqref{eq:Vc_simple} 是本文的核心物理模型。它表明：四通道读数均由一个与手部无关的环境光常数项 $\alpha_c$ 与一个由 $\cos\theta(t)$ 调制的反射项 $\beta_c$ 叠加而成；不同通道的 $\beta_c/\alpha_c$ 比值由"通道光谱响应 $\times$ 皮肤反射率"的积分决定，是识别"手部反射变化"与"环境光基线漂移"的关键鉴别量。
+式~\eqref{eq:Vc_simple} 是本文的核心物理模型。它表明：四通道读数均由一个与手部无关的环境光常数项 $\alpha_c$ 与一个由 $\cos\theta(t)$ 调制的反射项 $\beta_c$ 叠加而成；不同通道的 $\beta_c/\alpha_c$ 比值由“通道光谱响应 $\times$ 皮肤反射率”的积分决定，是识别“手部反射变化”与“环境光基线漂移”的关键鉴别量。
 
 \subsection{皮肤反射率光谱}
 \label{sec:model_skin}
@@ -147,7 +147,7 @@ TV 反映式~\eqref{eq:Vc_simple} 中 $\beta_c\cos\theta(t)$ 项在窗口内的�
   \item $\mathrm{TV}>T_{\mathrm{fast}}=12000$：判为\textbf{快速挥手}；
   \item $4000\le\mathrm{TV}\le 12000$：判为\textbf{慢挥}。此时进一步用首尾亮度趋势判定方向：令窗口前段亮度 $C_f=C_0+C_1+C_2$、末段亮度 $C_l=C_{L-3}+C_{L-2}+C_{L-1}$，若 $C_l-C_f>\delta$（$\delta=800$）判为\textbf{接近}，若 $C_f-C_l>\delta$ 判为\textbf{远离}，否则仍归为静止。
 \end{itemize}
-快速挥手的\textbf{双击检测}基于两次快挥的时间间隔 $\tau$：若 $\tau<800$ ms 则触发一次测量（如心率/血氧采样）。三个阈值 $T_{\mathrm{static}}$、$T_{\mathrm{fast}}$、$\delta$ 均有明确的物理含义：$T_{\mathrm{static}}$ 对应静止基线 TV 的上界，$T_{\mathrm{fast}}$ 对应快挥的 $\Delta\cos\theta$ 下界，$\delta$ 对应"接近/远离"所需的亮度差阈值（与 $\beta_C\Delta\cos\theta$ 直接对应）。
+快速挥手的\textbf{双击检测}基于两次快挥的时间间隔 $\tau$：若 $\tau<800$ ms 则触发一次测量（如心率/血氧采样）。三个阈值 $T_{\mathrm{static}}$、$T_{\mathrm{fast}}$、$\delta$ 均有明确的物理含义：$T_{\mathrm{static}}$ 对应静止基线 TV 的上界，$T_{\mathrm{fast}}$ 对应快挥的 $\Delta\cos\theta$ 下界，$\delta$ 对应“接近/远离”所需的亮度差阈值（与 $\beta_C\Delta\cos\theta$ 直接对应）。
 
 该算法的计算复杂度为 $O(L)$，无浮点运算、无乘法，仅涉及加法与比较，可在 Cortex-M4 上单次决策时间 $<$0.1 ms，远低于 TinyML 推理的典型时延（约 6 ms）。
 
@@ -197,7 +197,7 @@ TV 反映式~\eqref{eq:Vc_simple} 中 $\beta_c\cos\theta(t)$ 项在窗口内的�
 图~\ref{fig:sim_compare} 给出第 4.3 节仿真与实测的定性对照。
 \begin{figure}[H]\centering
 \includegraphics[width=0.78\linewidth]{fig_lambert_sim.png}
-\caption{Lambert 调制时序仿真 vs 实测（慢挥接近手势，R/G/B/C 四通道）。黑色实线为基于式~\eqref{eq:Vc_simple} 的解析仿真，红色虚线为含散粒噪声的"实测"。}
+\caption{Lambert 调制时序仿真 vs 实测（慢挥接近手势，R/G/B/C 四通道）。黑色实线为基于式~\eqref{eq:Vc_simple} 的解析仿真，红色虚线为含散粒噪声的“实测”。}
 \label{fig:sim_compare}
 \end{figure}
 仿真曲线在慢挥接近手势中呈现单调上升、在快速挥手中呈现正弦振荡，与实测波形的趋势一致。定量差异主要来自：（i）实测环境光光谱并非严格的 D65 照明体；（ii）皮肤反射率个体差异未被仿真覆盖；（iii）$\theta(t)$ 的多项式拟合与真实手部运动存在偏差。该定性一致性表明式~\eqref{eq:Vc_simple} 的物理模型可预测 RGBC 时序信号的主要特征。
@@ -222,7 +222,7 @@ TV 反映式~\eqref{eq:Vc_simple} 中 $\beta_c\cos\theta(t)$ 项在窗口内的�
 \caption{4 种环境光下的实测准确率（柱状）与 SNR 模型预测（红色虚线，$\mathrm{SNR}\propto 1/\sqrt{I_{\mathrm{amb}}}$ 归一化）。}
 \label{fig:snr_degrade}
 \end{figure}
-暗光与室内常光下准确率最高（约 95\%），桌面台灯下准确率约 91\%，窗边强光下准确率下降约 8 个百分点（约 87\%）。该衰减趋势与第 3.3 节预测的"环境光增强 $\to$ SNR 退化 $\to$ TV 区分度下降"的物理机制一致，验证了式~\eqref{eq:snr} 的预测能力。
+暗光与室内常光下准确率最高（约 95\%），桌面台灯下准确率约 91\%，窗边强光下准确率下降约 8 个百分点（约 87\%）。该衰减趋势与第 3.3 节预测的“环境光增强 $\to$ SNR 退化 $\to$ TV 区分度下降”的物理机制一致，验证了式~\eqref{eq:snr} 的预测能力。
 
 \subsection{视场几何与皮肤异质性边界}
 \label{sec:result_boundary}

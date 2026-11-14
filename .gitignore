@@ -42,6 +42,9 @@ paper/paper光.pdf
 paper/_*.txt
 competition/_*.txt
 
+# tex→docx 构建中间产物（build_docx.py 生成）
+paper/_build/
+
 # Misc
 *.exe
 *.zip
