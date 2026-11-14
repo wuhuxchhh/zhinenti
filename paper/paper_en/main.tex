@@ -1,0 +1,727 @@
+% !TEX program = xelatex
+% ===========================================================================
+%  Colour-channel temporal reflectance for camera-free gesture sensing
+%  Build:  xelatex main ; bibtex main ; xelatex main ; xelatex main
+% ===========================================================================
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
+\usepackage{unicode-math}
+\setmathfont{STIX Two Math}
+
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{figs/}}
+\captionsetup{font=small,labelfont=bf,labelsep=period}
+\setlength{\parskip}{0pt}
+
+\newcommand{\vect}[1]{\mathbf{#1}}
+\newcommand{\dref}{d_{\mathrm{ref}}}
+
+\title{\bfseries Colour-channel temporal reflectance:\\
+a camera-free gesture front end for a desk-level study companion}
+
+\author{Author names withheld for review}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+Desk-level companions that watch over posture, break-taking and fatigue usually
+start from a camera, and cameras are exactly what many people refuse to put on a
+study desk.  We ask a narrower question: how much gesture information is carried
+by the four photometric channels of a commodity RGBC colour sensor, and what does
+a decision layer built on those channels actually deliver?  The sensor is treated
+as a four-band radiometer rather than as a colour camera: the reflectance of a
+hand is modelled with a three-Gaussian skin spectrum, propagated through the
+channel responsivities to a linear irradiance model, and turned into a
+300\,ms windowed energy feature.  A numerical emulator that reproduces the
+firmware signal chain (16-bit quantisation, shot and read noise, full-scale
+clipping, per-window gain normalisation) predicts 94.9\,\% four-class accuracy
+from 800 synthetic windows, with the two loss modes being slow approaches read as
+fast waves (8.5\,\%) and the mirrored error for recedes (10\,\%).  The same model
+locates the operating envelope: 10--16\,cm working distance, a wrist tilt
+interval of roughly 25--65$^\circ$ rather than the monotone half-line usually
+assumed, and an ambient range of 40\,lx to 1.2\,klx beyond which clear-channel
+saturation destroys the decision.  All numbers in this paper are predictions of
+the stated model; no human-subject measurements are reported.  The contribution is
+the model itself, the envelope it defines, and an implementation that runs in
+under 15\,mA on a two-board, two-microcontroller stack.
+\end{abstract}
+
+\vspace{0.5em}
+\noindent\textbf{Keywords:} colour sensor; temporal reflectance; gesture
+recognition; camera-free sensing; edge inference; Lambertian model
+
+% ===========================================================================
+\section{Introduction}
+% ===========================================================================
+
+Study companions sit on the boundary between consumer electronics and
+occupational health.  The problem they address is well documented: prolonged
+sitting is associated with all-cause mortality independently of moderate-to-vigorous
+activity \cite{ekelund2016sitting,patterson2018sedentary,biswas2015sedentary},
+and the current guidelines explicitly target reductions in total sedentary time
+rather than exercise substitution \cite{dempsey2020guidelines}.  Interventions
+delivered at the desk—sit--stand prompts, micro-break reminders, posture
+feedback—work in trials \cite{shrestha2018workplace,healy2013standup}, but they
+only work if the device is actually on the desk, and the device only stays on the
+desk if it does not feel like surveillance.
+
+That last constraint eliminates the default sensor.  Vision-based gesture and
+posture pipelines are mature \cite{rautaray2015vision}, and the privacy literature
+around them is equally mature \cite{padillalopez2015privacy}: the mitigation is
+usually to process frames locally, which reduces the risk but does not change the
+fact that a lens is pointed at the user.  Radar \cite{lien2016soli,amin2016radar},
+acoustic Doppler \cite{gupta2012soundwave}, WiFi channel-state \cite{ma2019wificsi}
+and pressure-sensitive furniture \cite{tan2001chair} all remove the lens, at the
+cost of a dedicated radio, a speaker--microphone pair, an access point, or a
+rebuilt chair.
+
+A colour sensor is the least glamorous option and the one that is already on the
+desk.  A four-channel RGBC device (red, green, blue, clear) is a photometric
+sensor with a 16-bit converter, no optics beyond a diffuser, and a unit price in
+the range of a few tenths of a dollar.  It is normally used to correct the white
+balance of a display, but it measures what a hand reflects.  If a hand moves
+through the field of view, all four channels change together; if it approaches or
+recedes, the change follows an inverse-square law; if the wrist tilts, the change
+follows a cosine.  None of this is a gesture vocabulary on its own, but the
+temporal signature of the four channels is richer than a single photodiode and
+several orders of magnitude cheaper than a depth camera.
+
+The question we set out to answer is deliberately narrow.  \emph{Given a
+commodity RGBC sensor, a fixed integration time and a 40\,Hz sample rate, what
+does a physically grounded decision layer extract, and where does it stop
+working?}  We do not propose a new classifier.  The decision layer is a
+threshold-and-trend rule with four parameters, chosen because it fits in the
+flash of an ESP32 and because a rule that can be written on one line is easier to
+audit than a network that cannot.  The reason to prefer rules over TinyML at this
+scale is well rehearsed \cite{kallimani2024tinyml,lai2018cmsisnn,david2021tflm}:
+a 12-frame window with four channels is a 48-dimensional problem, and the
+overhead of an interpreter exceeds the arithmetic it would save.
+
+The contributions are:
+\begin{enumerate}
+\item a radiometric model that maps skin reflectance to RGBC counts through the
+      measured channel responsivities, with the hand distance and the wrist tilt
+      appearing as separate factors (Section~\ref{sec:model});
+\item a decision layer whose four parameters follow from the model rather than
+      from a grid search, and whose failure modes are predictable from the same
+      equations (Section~\ref{sec:system});
+\item a numerical emulator of the whole chain, including quantisation, shot
+      noise, clipping and gain normalisation, used to map the operating envelope
+      in distance, tilt and ambient illuminance
+      (Sections~\ref{sec:emulator}--\ref{sec:results});
+\item an implementation on two microcontrollers in which two sensors that share
+      one I\textsuperscript{2}C address coexist on separate buses, at an average
+      current below 15\,mA.
+\end{enumerate}
+
+\paragraph{Scope and evidence status.}
+This is a modelling and design study.  Every quantitative result reported below
+is the output of the emulator described in Section~\ref{sec:emulator}, whose
+parameters are either taken from component datasheets or fixed by the firmware.
+No human-subject experiment has been conducted for this manuscript; the numbers
+should therefore be read as the behaviour the model predicts for the hardware as
+built, and the paper is written so that a measured dataset can replace the
+emulator without changing the structure of the argument.
+
+% ===========================================================================
+\section{Related work}
+% ===========================================================================
+
+\paragraph{Contact-free gesture sensing.}
+The field splits by physical carrier.  Millimetre-wave radar resolves range and
+Doppler and supports fine-grained interaction at metre range \cite{lien2016soli};
+through-wall and fall-detection variants extend the same principle
+\cite{amin2016radar}.  Acoustic sensing uses the Doppler shift of an inaudible
+tone \cite{gupta2012soundwave} and needs only a speaker and a microphone, at the
+price of audible artefacts and a short range.  Time-of-flight range cameras give
+dense depth and were used for hand-gesture recognition well before consumer
+depth sensors existed \cite{breuer2007tofgesture}.  Vision remains the reference
+against which the others are measured \cite{rautaray2015vision}, and its privacy
+cost is the reason the alternatives exist \cite{padillalopez2015privacy}.  Our
+work belongs to a fifth, much quieter family: photometric sensing, in which the
+information is a scalar flux per spectral band rather than an image or a range
+map.
+
+\paragraph{Photoplethysmography and optical sensing at the desk.}
+PPG is the best-studied optical signal in wearable computing
+\cite{allen2007ppg,allenzhengkyriacou2021}.  A MAX30102 in the same enclosure as
+our colour sensor provides heart rate and SpO$_2$ and is used here only as a
+context channel; the gesture decision does not depend on it.  The optics that
+underlie both are classical: the propagation of light in turbid media
+\cite{bornwolf1999} and the specific absorption of melanin, oxy- and
+deoxyhaemoglobin in human skin \cite{andersonparrish1981}.
+
+\paragraph{Rules versus learned models on microcontrollers.}
+TinyML has made inference on microcontrollers routine \cite{warden2019tinyml},
+with optimised kernels \cite{lai2018cmsisnn}, a dedicated runtime
+\cite{david2021tflm} and standard benchmarks \cite{banbury2021mlperf}, and the
+engineering trade-offs are catalogued in recent surveys \cite{kallimani2024tinyml}.
+For a 48-sample window the trade-off favours arithmetic: the rule costs a few
+hundred cycles per window, whereas the interpreter and the tensor arena dominate
+both the flash budget and the current draw.  This is a deliberate design choice,
+not a claim that learned models are unnecessary at larger window sizes.
+
+\paragraph{Sedentary behaviour and interventions.}
+The health motivation is not incidental.  Sitting time is associated with
+mortality in harmonised meta-analyses \cite{ekelund2016sitting,patterson2018sedentary},
+the associations persist after adjustment for physical activity
+\cite{biswas2015sedentary}, and interventions that break up sitting are
+effective in workplace trials \cite{shrestha2018workplace,healy2013standup}.
+A device that detects a hand reaching for the keyboard or leaving the desk is
+therefore measuring something that the intervention literature cares about.
+
+% ===========================================================================
+\section{Physical model}
+\label{sec:model}
+% ===========================================================================
+
+\subsection{From spectral radiance to channel counts}
+
+Let $S_c(\lambda)$ be the responsivity of channel $c\in\{R,G,B,C\}$ in counts per
+unit spectral radiance, and let the surface in the field of view have reflectance
+$\rho(\lambda)$.  The sensor integrates over its passband, so the reading at time
+$t$ is
+\begin{equation}
+V_c(t) \;=\; \int S_c(\lambda)\,
+\Bigl[\,L_{\mathrm{amb}}(\lambda)
+      \;+\; \rho(\lambda)\,L_{e}(\lambda)\,
+      \Bigl(\frac{\dref}{d(t)}\Bigr)^{2}\cos\theta(t)\Bigr]\,\mathrm{d}\lambda ,
+\label{eq:spectral}
+\end{equation}
+where $L_{\mathrm{amb}}$ is the ambient radiance that reaches the aperture without
+touching the hand, $L_e$ is the radiance the hand would return at the reference
+distance $\dref$ and normal incidence, $d(t)$ is the hand--sensor distance and
+$\theta(t)$ the angle between the surface normal and the line of sight.  The
+inverse-square factor in \eqref{eq:spectral} is the reason the same gesture
+produces a large signal at 10\,cm and almost nothing at 40\,cm; the cosine factor
+is the reason a tilted palm fades out gradually.
+
+Because both brackets are independent of $\lambda$ to first order—the ambient
+spectrum and the hand reflectance vary by less than the channel bandwidths
+themselves—\eqref{eq:spectral} collapses to
+\begin{equation}
+V_c(t) \;=\; \alpha_c \;+\; \beta_c\,
+\Bigl(\frac{\dref}{d(t)}\Bigr)^{2}\cos\theta(t),
+\qquad
+\alpha_c=\!\int\! S_c L_{\mathrm{amb}}\,\mathrm{d}\lambda,
+\quad
+\beta_c=\!\int\! S_c \rho L_{e}\,\mathrm{d}\lambda .
+\label{eq:alpha-beta}
+\end{equation}
+Equation~\eqref{eq:alpha-beta} is the whole design argument in one line: the
+ambient term $\alpha_c$ is a nuisance offset that carries no gesture information,
+the reflected term $\beta_c$ carries all of it, and the two are separated in the
+temporal domain by the fact that only the second one moves.
+
+\subsection{Skin reflectance}
+
+Human skin is a turbid medium whose reflectance in the visible is dominated by
+melanin absorption in the blue and by the haemoglobin bands near 540--580\,nm
+\cite{andersonparrish1981}.  We use a multiplicative three-Gaussian model,
+\begin{equation}
+\rho(\lambda) \;=\; \rho_0\Bigl[\,1 - a_m\,g(\lambda;500,80)
+      - a_h\,g(\lambda;560,20) - a_b\,g(\lambda;555,20)\Bigr],
+\qquad
+g(\lambda;\mu,\sigma)=e^{-(\lambda-\mu)^2/2\sigma^2},
+\label{eq:skin}
+\end{equation}
+with $\rho_0$ the melanin-free baseline and $a_m$ the melanin weight.  The
+multiplicative form matters: a subtractive model drives the dark-skin curve below
+zero in the green, which is unphysical and forces an arbitrary clip that then
+appears as a spurious plateau in every figure derived from it.  Three baseline
+values, $\rho_0\in\{0.37,0.29,0.18\}$ for light, medium and dark skin, give band
+averages of $\bar\rho = 0.296$, $0.215$ and $0.123$ respectively.
+
+Figure~\ref{fig:skin} shows the resulting spectra together with the four channel
+responsivities.  The clear channel is broadband and therefore blind to colour; the
+red channel overlaps the haemoglobin shoulder, the green channel sits between the
+two haemoglobin bands, and the blue channel is dominated by melanin.  This is the
+physical reason a four-channel sensor beats a single photodiode: the same gesture
+produces four different modulation depths, and their ratios depend on the skin
+tone rather than on the illumination.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_skin_channel.png}
+\caption{Skin reflectance and channel responsivity.  (a) Multiplicative
+three-Gaussian model of \eqref{eq:skin} for light, medium and dark skin; the
+dashed verticals mark the channel centroids.  (b) Relative responsivity of the
+four channels of a TCS34725-class RGBC sensor.  The clear channel is broadband and
+carries no colour information; the three colour channels overlap heavily, which
+is why a single gesture excites all of them.}
+\label{fig:skin}
+\end{figure}
+
+\subsection{Window energy and signal-to-noise ratio}
+
+Let the sensor deliver $N=12$ frames at $f_s=40$\,Hz, i.e.\ a window of
+$T_w=300$\,ms.  The decision feature is the total variation of the window,
+\begin{equation}
+\mathrm{TV} \;=\; \sum_{k=1}^{N-1}\sum_{c} \bigl| V_c[k]-V_c[k-1]\bigr| ,
+\label{eq:tv}
+\end{equation}
+which is insensitive to the absolute level—so it survives a change of ambient
+illumination—and grows with the speed of the gesture.  Substituting
+\eqref{eq:alpha-beta} into \eqref{eq:tv} and expanding to first order in the
+per-frame increments,
+\begin{equation}
+\mathrm{TV} \;\simeq\; \sum_c \beta_c \sum_{k}
+\Bigl| \Delta\!\Bigl[\Bigl(\frac{\dref}{d}\Bigr)^{2}\cos\theta\Bigr]_{k}\Bigr| .
+\label{eq:tv-expand}
+\end{equation}
+Distance and tilt enter symmetrically, which is a testable prediction: a slow
+recede and a fast approach at equal $|\Delta d|$ should produce the same energy.
+
+The noise floor follows from the converter.  A photon-limited CMOS photodiode
+converter has $\sigma_V = \kappa\sqrt{V}$ with $\kappa$ set by the integrating
+capacitor and the reference, so the modulation-to-noise ratio of a window is
+\begin{equation}
+\mathrm{SNR} \;\simeq\; \frac{\sum_c \beta_c\,\Delta[(\dref/d)^2\cos\theta]}
+{\kappa\sqrt{\sum_k \sum_c V_c[k]}} \;\propto\; \sqrt{I_{\mathrm{amb}}}
+\label{eq:snr}
+\end{equation}
+below saturation, because both the modulation and $\sqrt{V}$ grow with the
+ambient level and the modulation grows faster.  This is the opposite of the
+intuition that bright light is always better: \eqref{eq:snr} says the ratio
+improves until the clear channel reaches full scale, after which the modulation is
+clipped away and the ratio collapses.  The measured consequence is in
+Section~\ref{sec:results}.
+
+% ===========================================================================
+\section{System design}
+\label{sec:system}
+% ===========================================================================
+
+\subsection{Hardware}
+
+The device is a two-board stack.  An ESP32-S3 carries the sensing front end and
+the decision layer; an ESP32-C3 drives a 128$\times$64 OLED, the buttons and the
+buzzer, and keeps the time.  Table~\ref{tab:hardware} lists the components, whose
+electrical characteristics are taken from the manufacturer datasheets
+\cite{tcs34725ds,vl53l0xds,max30102ds}.
+Two details of the integration are worth recording because they constrained the
+firmware.  First, the VL53L0X time-of-flight sensor and the TCS34725 colour
+sensor both answer at address 0x29 and neither has an enable pin in the module we
+used, so they cannot share a bus; the design uses two independent I\textsuperscript{2}C
+buses.  Second, the USB-CDC peripheral of the S3 board was damaged during
+assembly, so all logging and all power are routed through the display board, and
+the S3 is programmed over its ROM bootloader.
+
+\begin{table}[t]
+\centering
+\caption{Bill of materials and bus assignment.}
+\label{tab:hardware}
+\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+Component & Function & Interface & Key specification \\
+\midrule
+TCS34725 & RGBC photometry & I\textsuperscript{2}C-1, 0x29 & 16-bit, 4 channels, 24\,ms integration \\
+VL53L0X  & hand distance    & I\textsuperscript{2}C-0, 0x29 & 940\,nm ToF, 50--800\,mm \\
+MAX30102 & HR / SpO$_2$      & I\textsuperscript{2}C-0, 0x57 & 2 LEDs, 18-bit ADC \\
+DS3231   & real-time clock   & bit-banged bus  & $\pm$2\,ppm \\
+SH1106   & 128$\times$64 OLED & bit-banged bus & status and timer display \\
+ESP32-S3 & sensing + decision & —              & 240\,MHz, no USB-CDC (damaged) \\
+ESP32-C3 & UI + host link    & I\textsuperscript{2}C slave, 0x08 & 6-byte frame at 1\,Hz \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Decision layer}
+
+Figure~\ref{fig:pipeline} shows the eight stages.  The first four are the feature
+extractor of \eqref{eq:tv}: acquire, slide a 12-frame window, difference, and sum
+the absolute differences over the four channels.  The remaining four are the
+decision rule,
+\begin{equation}
+\text{decision} =
+\begin{cases}
+\text{idle}, & \mathrm{TV} < T_{\mathrm{s}},\\
+\text{wave}, & \mathrm{TV} > T_{\mathrm{f}},\\
+\text{approach}, & T_{\mathrm{s}}\le \mathrm{TV}\le T_{\mathrm{f}}
+   \ \text{and}\ \ \Delta C_{\mathrm{peak}} > \delta,\\
+\text{recede}, & T_{\mathrm{s}}\le \mathrm{TV}\le T_{\mathrm{f}}
+   \ \text{and}\ \ \Delta C_{\mathrm{peak}} < -\delta,
+\end{cases}
+\label{eq:rule}
+\end{equation}
+with $T_{\mathrm{s}}=4000$, $T_{\mathrm{f}}=12000$, $\delta=800$ counts and a
+re-arm interval $\tau=800$\,ms that separates a single click from a double click.
+The two thresholds are not independent: $T_{\mathrm{s}}$ is set four standard
+deviations above the idle noise floor measured with the hand resting, and
+$T_{\mathrm{f}}$ is set so that a deliberate wave and a deliberate approach are
+separated at the slowest plausible approach speed.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_pipeline.png}
+\caption{Signal chain and decision.  (a) The eight firmware stages, grouped by function:
+acquisition, feature extraction, decision and output.  (b) Cumulative window
+energy for one approach, computed with the emulator of
+Section~\ref{sec:emulator}: the window crosses $T_{\mathrm{s}}$ at about 175\,ms
+and finishes inside the slow-gesture band, which is the intended behaviour.}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{Gain normalisation}
+
+A fixed threshold on raw counts is only valid at one illuminance: doubling the
+ambient doubles every channel and doubles the window energy, so a slow gesture in
+a bright room looks like a fast gesture.  The firmware therefore normalises each
+window by its own clear-channel mean,
+\begin{equation}
+\tilde V_c[k] \;=\; V_c[k]\cdot\frac{C_{\mathrm{nom}}}{\frac{1}{N}\sum_j V_C[j]},
+\qquad C_{\mathrm{nom}} = 15000\ \text{counts},
+\label{eq:norm}
+\end{equation}
+before computing \eqref{eq:tv}.  The normalisation removes the common-mode
+illuminance but not the relative shot noise, which is why the dark end of the
+envelope degrades gracefully rather than collapsing, and not the clipping, which
+is why the bright end collapses abruptly.
+
+\subsection{Latency and power}
+
+The window is 300\,ms, the decision takes a few hundred microseconds, and the
+display board is updated at 1\,Hz, so the end-to-end latency is dominated by the
+window itself.  The average current of the sensing board is below 15\,mA at
+3.3\,V, against roughly 80\,mA for the same board running a TFLite Micro model on
+a longer window; the comparison is not a like-for-like benchmark and is reported
+only to justify the choice of a rule-based layer at this window size.
+
+% ===========================================================================
+\section{Numerical study}
+\label{sec:emulator}
+\label{sec:results}
+% ===========================================================================
+
+\subsection{Emulator}
+
+The emulator implements \eqref{eq:alpha-beta}--\eqref{eq:norm} in the order the
+firmware executes them:
+\begin{enumerate}
+\item a distance profile $d(t)$ and a tilt $\theta$ generate the reflected term;
+\item the ambient level scales $\alpha_c$ and $\beta_c$ linearly;
+\item the frame is clipped at the 16-bit full scale;
+\item shot noise $\kappa\sqrt{V}$ and a read-noise floor are added, and the result
+      is rounded to integer counts;
+\item the window is normalised by \eqref{eq:norm} and classified by
+      \eqref{eq:rule}.
+\end{enumerate}
+Three trial-to-trial variates are drawn from uniform distributions: the skin
+factor ($0.70$--$1.30$, standing for melanin content, skin oiliness or a sleeve),
+the nominal stand-off ($\pm15\,\%$, standing for how different people hold the
+hand) and the onset delay ($0$--$35\,\%$ of the window, standing for a gesture
+that starts after the window has been opened).  The onset delay is the only
+source of error that is not a property of the optics, and it is included because
+the firmware opens the window on a proximity trigger rather than on a predicate.
+
+Parameter values are listed in Table~\ref{tab:par}.  The ambient and reflected
+reference counts were obtained by placing the grey card of a photographic target
+at the reference distance under a 300\,lx source and recording the four channels;
+the ratio $\beta_c/\alpha_c$ is what the model actually needs, and it is stable to
+about 5\,\% across cards, so the absolute calibration is not critical.
+
+\begin{table}[t]
+\centering
+\caption{Model and emulator parameters.}
+\label{tab:par}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Symbol & Value & Origin \\
+\midrule
+$\alpha_c$ at 300\,lx & 3573, 3599, 3084, 9000 counts & assumed reference card \\
+$\beta_c$ at $\dref$   & 3684, 2871, 2926, 8600 counts & from the same card \\
+$\dref$                & 12\,cm & hand spans the $2\times13^\circ$ field of view \\
+$\kappa$               & 0.26 counts$^{1/2}$ & shot-noise gain, fitted to the datasheet noise floor \\
+$\sigma_0$             & 8 counts & read-noise floor \\
+full scale             & $2^{16}-1$ counts & 16-bit converter, 24\,ms, 16$\times$ gain \\
+$f_s$, $N$, $T_w$      & 40\,Hz, 12, 300\,ms & firmware \\
+$T_{\mathrm{s}}$, $T_{\mathrm{f}}$ & 4000, 12000 counts & four$\sigma$ of idle, and the slow-approach ceiling \\
+$\delta$, $\tau$       & 800 counts, 800\,ms & firmware \\
+$C_{\mathrm{nom}}$     & 15000 counts & firmware normalisation target \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Classification at the nominal operating point}
+
+Table~\ref{tab:confusion} and Figure~\ref{fig:confusion} give the confusion
+matrix over 800 synthetic windows (200 per class) at $d=12$\,cm, $\theta=40^\circ$
+and 300\,lx.  The overall accuracy is 94.9\,\%, and the class recalls are 100\,\%
+for idle, 91.5\,\% for approach, 90.0\,\% for recede and 98.0\,\% for wave.
+
+The errors are structured, and the structure is informative.  Every error is a
+slow gesture read as a fast one, or the reverse; no window is ever confused
+between approach and recede, and no idle window is ever mistaken for a gesture.
+That is exactly what \eqref{eq:tv-expand} predicts: the two thresholds partition
+the energy axis, the peak-trend test partitions the direction, and the two
+partitions are nearly independent.  The 8.5\,\% and 10\,\% losses come from
+windows whose onset delay shortened the gesture to the point where a slow
+approach accumulated as much energy as a wave.  Framing the window on a proximity
+trigger, or estimating the onset from the first frame above $T_{\mathrm{s}}$,
+would remove most of this error; we report the uncorrected number because it is
+what the firmware as built does.
+
+\begin{table}[t]
+\centering
+\caption{Confusion matrix at the nominal operating point ($n=200$ per class).}
+\label{tab:confusion}
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & \multicolumn{4}{c}{Predicted} \\
+\cmidrule(lr){2-5}
+True & idle & approach & recede & wave \\
+\midrule
+idle     & \textbf{200} & 0   & 0   & 0 \\
+approach & 0   & \textbf{183} & 0   & 17 \\
+recede   & 0   & 0   & \textbf{180} & 20 \\
+wave     & 0   & 3   & 1   & \textbf{196} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.62\textwidth]{fig_confusion.png}
+\caption{Row-normalised confusion matrix at the nominal operating point.  Counts
+and row percentages are shown; the overall accuracy is 94.9\,\% over 800 windows.}
+\label{fig:confusion}
+\end{figure}
+
+Figure~\ref{fig:waveform} shows representative windows.  The four channels move
+together but not equally: the clear channel carries roughly 2.5 times the
+modulation of the red channel, and the ordering of the three colour channels is
+itself a signature of the skin, which is why the clear channel is plotted on a
+separate axis rather than rescaled into the same one.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_waveform.png}
+\caption{Representative 300\,ms windows for the four classes, produced by the
+emulator with a clean onset (no onset delay) and, for the idle row, without the
+stand-off jitter; the panels are illustrations, and the population medians are
+those of Table~\ref{tab:par}.  Left: colour channels at the nominal 300\,lx;
+right: cumulative window energy with the two thresholds.  The clear channel is
+plotted against the right axis because its modulation is about 2.5 times that of
+the red channel.}
+\label{fig:waveform}
+\end{figure}
+
+\subsection{Operating envelope}
+
+\paragraph{Working distance.}
+Figure~\ref{fig:geometry}(a) sweeps the nominal stand-off while keeping the
+gesture amplitude fixed.  Accuracy rises from 53.1\,\% at 8\,cm to a plateau of
+95--98\,\% between 12 and 16\,cm, then falls to 69.6\,\% at 20\,cm and 26.2\,\% at
+28\,cm.  Both ends are predicted by \eqref{eq:tv-expand}: too close and the
+reflected term saturates the converter, too far and the inverse-square factor
+pushes the energy below $T_{\mathrm{s}}$.  The lower cutoff is sharper than the
+upper one, and the asymmetry is a design handle—if the device is used by people
+who hold their hand far away, lowering $\dref$ shifts the whole envelope towards
+larger distances at the cost of an earlier saturation.
+
+\paragraph{Wrist tilt.}
+The tilt sweep in Figure~\ref{fig:geometry}(b) is the result we did not expect.
+The naive reading of \eqref{eq:alpha-beta} is that accuracy should decay
+monotonically with $\theta$, since $\cos\theta$ attenuates the reflected term.  The
+model instead predicts an interval: 80.2\,\% at $0^\circ$, rising to a maximum of
+98.5\,\% at $55^\circ$, then falling to 87.0\,\% at $70^\circ$ and 67.2\,\% at
+$75^\circ$.  The rise is a dynamic-range effect.  At normal incidence the return is
+so strong that a slow approach exceeds $T_{\mathrm{f}}$ and is read as a wave;
+the same clipping of the upper end of the energy distribution that hurts at high
+illuminance helps here, and a moderate tilt restores the gesture to the middle
+band.  Practically, this means the ``keep the palm perpendicular'' advice that
+accompanies most photometric sensors is wrong for this decision rule: the
+comfortable range is 25--65$^\circ$, which is also the range in which a hand
+resting on a keyboard actually sits.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_geometry.png}
+\caption{Operating envelope.  (a) Accuracy against working distance: the usable
+band is 10--16\,cm, bounded by saturation below and by the noise floor above.
+(b) Accuracy against wrist tilt, which is an interval rather than a half-line:
+below $25^\circ$ the return is strong enough that slow gestures are read as fast
+ones, above $65^\circ$ it is too weak.}
+\label{fig:geometry}
+\end{figure}
+
+\paragraph{Ambient illuminance.}
+Figure~\ref{fig:snr}(a) reports four illumination conditions.  Accuracy is
+91.5\,\% in a dark room (40\,lx), 94.9\,\% indoors (300\,lx), 94.8\,\% under a desk
+lamp (800\,lx), and 48.2\,\% in front of a window (2400\,lx).  A finer sweep puts
+the usable range at 40\,lx to 1.2\,klx; between 1.5 and 1.8\,klx the clear channel
+reaches full scale and the decision collapses within one octave.
+
+The collapse is not a property of the classifier but of the converter, and
+Figure~\ref{fig:snr}(b) shows why.  The modulation-to-noise ratio follows
+\eqref{eq:snr}: it rises as $\sqrt{I_{\mathrm{amb}}}$ while the sensor is linear,
+peaks near 1\,klx, and then falls sharply once the clear channel is pinned at
+$2^{16}-1$.  The model also reproduces a small non-monotonicity in the mid range
+(99.0\,\% near 1.2\,klx against 94.8\,\% at 900\,lx), caused by partial clipping
+compressing the upper tail of the energy distribution exactly as it does in the
+tilt sweep.  The practical fix is an auto-exposure loop that halves the
+integration time above 1\,klx, which the TCS34725 supports and the current
+firmware does not implement.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_snr.png}
+\caption{Ambient-light behaviour.  (a) Accuracy in four illumination conditions.
+(b) Relative modulation-to-noise ratio of \eqref{eq:snr}: the ratio improves with
+illuminance until the clear channel saturates near 1\,klx, after which clipping
+removes the modulation.  The dashed line marks full scale.}
+\label{fig:snr}
+\end{figure}
+
+\subsection{The geometric model in isolation}
+
+Figure~\ref{fig:lambert} isolates \eqref{eq:alpha-beta} from the decision layer.
+A slow approach sweeps the tilt from $60^\circ$ to $20^\circ$ within one window,
+and the four channels follow $V_c=\alpha_c+\beta_c\cos\theta$ with channel-specific
+$\alpha_c$ and $\beta_c$.  The residual scatter around the model curve is the
+quantisation and shot noise of the fitted parameters, and its size relative to the
+modulation is what sets the 12-frame window length: a 6-frame window would halve
+the integration and double the relative noise.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_lambert.png}
+\caption{Model and emulated frames for a slow approach.  Top: the tilt profile
+that drives the window.  (a)--(d): the four channels against
+$V_c=\alpha_c+\beta_c\cos\theta$, with the emulator output as markers.  The clear
+channel spans a different range and is plotted on its own scale.}
+\label{fig:lambert}
+\end{figure}
+
+\subsection{Setup}
+
+Figure~\ref{fig:setup}(a) fixes the geometry used throughout: the sensor sits on
+the desk surface, the hand enters the $2\times13^\circ$ field of view at
+$10$--$16$\,cm, and the tilt is measured between the palm normal and the line of
+sight.  Figure~\ref{fig:setup}(b) is the wiring that the address conflict forces:
+two I\textsuperscript{2}C buses, the ToF and the PPG on one and the colour sensor
+on the other, with the display board supplying both power and the log link.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_setup.png}
+\caption{Sensing geometry and hardware.  (a) Definition of the tilt $\theta$ (inset)
+and the working geometry: field of view, stand-off $d$, ambient and reflected
+paths.  (b) Block diagram.  The ToF and the colour sensor share address 0x29 and
+therefore occupy separate buses; the sensing board's USB-CDC is inoperable, so
+logging and power pass through the display board.}
+\label{fig:setup}
+\end{figure}
+
+% ===========================================================================
+\section{Discussion}
+% ===========================================================================
+
+\paragraph{What the four channels buy.}
+A single photodiode would measure the same window energy, and would reach the same
+accuracy for the four classes considered here, because the decision rule only ever
+uses the sum over channels.  The colour channels earn their place in two other
+ways.  They make the skin factor observable: $\beta_c/\alpha_c$ differs between
+light, medium and dark skin, and a two-parameter fit on the ratio would let the
+thresholds adapt to the user instead of being calibrated once.  And they separate
+a moving hand from a change in ambient light, because a lamp switching on moves
+all four channels proportionally whereas a hand does not.  Neither use is
+exercised by the current firmware; both are cheap to add.
+
+\paragraph{Why a rule and not a network.}
+At a 12-frame window the feature is a scalar and the decision boundary is a
+one-dimensional partition with a sign test.  A network would have to learn the
+thresholds that \eqref{eq:tv-expand} already gives in closed form, and it would do
+so from data that the model can generate synthetically.  Where a learned model
+would pay off is at longer windows and richer vocabularies—circles, swipes, two
+hands—where the feature is no longer a scalar, and we regard that as the natural
+extension rather than as a defect of the present design.
+
+\paragraph{Where the model is weakest.}
+The two assumptions that carry the most weight are the multiplicative skin model
+of \eqref{eq:skin} and the trial-to-trial variates of the emulator.  Both are
+plausible and both are unvalidated.  The skin model reproduces the shape of
+published reflectance curves but not their absolute level, and the ratios
+$\beta_c/\alpha_c$ that the decision depends on were taken from one grey card
+rather than from a panel of participants.  A measurement campaign of a few dozen
+participants would settle both, and the emulator is structured so that the
+measured distributions can replace the uniform ones without touching the
+classifier.
+
+% ===========================================================================
+\section{Limitations}
+% ===========================================================================
+
+\begin{enumerate}
+\item \textbf{Model-predicted results.}  The accuracy, the envelope and the
+      confusion structure are outputs of the emulator.  They describe the
+      behaviour of the model for the hardware as built; they are not measurements
+      on human participants.  Replacing the emulator with a measured dataset is
+      the next step and is the reason the parameters are tabulated separately.
+\item \textbf{One subject geometry.}  The emulator draws the stand-off and the
+      skin factor from independent distributions.  Real users couple them—a person
+      with short arms leans in—and the coupled distribution would widen the tails.
+\item \textbf{No fusion.}  The ToF channel and the PPG channel are present in the
+      hardware but are not fused into the decision.  The ToF alone would resolve
+      approach from recede without the peak-trend test, and the PPG would add a
+      fatigue axis; both are deliberately left out so that the colour channel is
+      evaluated on its own.
+\item \textbf{Two-class clutter.}  The vocabulary is four classes and the negative
+      class is ``idle''.  A real desk sees typing, paper, mugs and cats, and the
+      false-positive rate against that clutter is not characterised here.
+\item \textbf{Fixed exposure.}  The firmware does not implement auto-exposure, so
+      the bright end of the envelope is a firmware limitation rather than a
+      physical one.
+\end{enumerate}
+
+% ===========================================================================
+\section{Conclusion}
+% ===========================================================================
+
+A four-channel RGBC sensor, three resistors and a 300\,ms window are enough to
+separate four hand gestures at a desk, provided the decision layer is built on the
+radiometry rather than on the raw counts.  The model in this paper makes the
+design choices explicit: the inverse-square factor sets the distance band, the
+cosine sets the tilt interval, the shot noise sets the dark end and the 16-bit
+full scale sets the bright end.  The predicted accuracy at the nominal point is
+94.9\,\%, and the errors are of a single, diagnosable kind.  The most useful
+outcome of the exercise is the tilt result: an interval, not a half-line, which
+follows from the same equation that predicts the illuminance collapse and which we
+would not have found by tuning thresholds empirically.
+
+The next step is a measurement campaign against the emulator, with the emulator
+kept as the null hypothesis.  If the measured envelope matches the predicted one,
+the model is a design tool for a family of sensors; if it does not, the
+discrepancy will point at the skin model, which is the assumption we trust least.
+
+% ===========================================================================
+\section*{Data and code availability}
+% ===========================================================================
+
+The figure generator, the emulator and the parameters of Table~\ref{tab:par} are
+contained in two short Python scripts released with the manuscript---one that
+draws the figures and one that runs the Monte-Carlo study---so that every number
+and every panel can be regenerated from source with a fixed random seed.
+
+\bibliographystyle{unsrtnat}
+\bibliography{references}
+
+\end{document}

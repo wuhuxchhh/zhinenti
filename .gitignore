@@ -56,3 +56,6 @@ deepseek_data*/
 # 本地 git bundle 备份（仓库快照，不进版本库，避免递归膨胀）
 backups/
 
+
+# English manuscript figures (used by paper/paper_en/main.tex)
+!paper/paper_en/figs/*.png
