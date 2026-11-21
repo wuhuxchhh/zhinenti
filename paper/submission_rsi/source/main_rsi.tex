@@ -664,7 +664,7 @@ referred to in the text.}
 \end{figure*}
 
 The preceding sections are model output.  This one is not: we built the device and
-measured it.  The unit is the two-board stack of Section~4 assembled on a breadboard
+measured it.  The unit is the two-board stack of Section~\ref{sec:system} assembled on a breadboard
 (Figure~\ref{fig:device}), with the sensor breakouts on flying leads so that the
 colour sensor and the ToF can be aimed independently, and with the raw counts logged
 over USB-CDC.  No human-subject procedure was involved: the hand in the field of
@@ -687,7 +687,7 @@ ambient light reflected by the hand, not light that the device supplies itself.
 With an empty field of view the reading is $\alpha=\{204,327,238\}$ for
 $R,G,B$ and 803 counts for the clear channel in a dark room, and 1390 counts with
 a desk lamp aimed at the aperture from the user's side.  The channel order is
-$G>R>B$, whereas the skin model of Section~3.2 predicts $R>G>B$; the model's red
+$G>R>B$, whereas the skin model of Section~\ref{sec:model} predicts $R>G>B$; the model's red
 weight comes from a hand, and the ambient term is dominated by whatever the room
 happens to be (here a warm-white lamp and a green-shifted wall).  The ordering is
 therefore a property of the scene, not of the sensor, which is one more reason to
@@ -703,7 +703,7 @@ distance in the working range, so its projected solid angle is constant and only
 its radiance is measured.  The $(d_{\rm ref}/d)^2$ term of Eq.~\eqref{eq:spectral} describes the small
 target regime, which is the regime the working distance of $11$--$18$\,cm is \emph{not}
 in.  The practical consequence is that colour counts cannot supply the distance
-estimate; the ToF channel must, and the decision layer of Section~4 already
+estimate; the ToF channel must, and the decision layer of Section~\ref{sec:system} already
 expects it to.
 
 \paragraph{Window energy.}
@@ -717,7 +717,7 @@ scale does not survive: the firmware thresholds of 4000 and 12000 counts are thr
 to nine times above the largest energy we could produce, and they never fire.
 Re-derived from these distributions, the thresholds are 300 and 1200 counts, which
 preserves the ratio between the two levels and therefore every qualitative
-conclusion of Section~5.  The two levels were taken from a separate recording
+conclusion of Section~\ref{sec:results}.  The two levels were taken from a separate recording
 (one hand, 6\,cm, lamp on) that is not part of any set used later in this section,
 so the re-derivation is not a fit to the evaluation data; the factor of four that
 separates 300 from 1200 is the same factor that separates idle from gesture in
@@ -909,8 +909,8 @@ classifier.
 
 \begin{enumerate}
 \item \textbf{Model results and one measured unit.}  The accuracy, the envelope and
-      the confusion structure of Section~5 are outputs of the emulator; they are
-      not measurements on human participants.  Section~5.6 adds measurements from
+      the confusion structure reported below are outputs of the emulator; they are
+      not measurements on human participants.  Section~\ref{sec:measured} adds measurements from
       a single assembled unit and a single subject, which is enough to test the
       absolute calibration but not enough for an accuracy claim.  The measured
       numbers and the emulated ones should be read as two different claims, and

@@ -51,6 +51,9 @@ HOW TO BUILD
     pdflatex main_rsi
 
 Expected result: 16 pages, US Letter, two-column, no warnings.
+Two passes are needed because the cross-references and the citation
+numbers are resolved on the second run; a single pass produces the same
+page count but leaves ?? where the section and equation numbers go.
 
 Switching to the single-column manuscript layout for review is a one-word
 change in the document class: replace "reprint" with "preprint".
