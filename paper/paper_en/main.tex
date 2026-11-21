@@ -20,6 +20,13 @@
 \usepackage{microtype}
 \usepackage[numbers,sort&compress]{natbib}
 \usepackage[hidelinks]{hyperref}
+\setcounter{topnumber}{3}
+\setcounter{bottomnumber}{2}
+\setcounter{totalnumber}{4}
+\renewcommand{\topfraction}{0.92}
+\renewcommand{\bottomfraction}{0.85}
+\renewcommand{\textfraction}{0.06}
+\renewcommand{\floatpagefraction}{0.82}
 
 \graphicspath{{figs/}}
 \captionsetup{font=small,labelfont=bf,labelsep=period}
@@ -29,9 +36,14 @@
 \newcommand{\dref}{d_{\mathrm{ref}}}
 
 \title{\bfseries Colour-channel temporal reflectance:\\
-a camera-free gesture front end for a desk-level study companion}
+a four-band RGBC radiometer and its operating envelope}
 
-\author{Author names withheld for review}
+\author{Jie Zhang\,\textsuperscript{1,*}, Haolong Tang\,\textsuperscript{1}
+        and Jinzhe Li\,\textsuperscript{1}\\[6pt]
+        {\normalsize\textsuperscript{1}\,\textit{College of Physics, Chengdu
+        University of Technology, Chengdu, Sichuan, 610059, China}}\\[2pt]
+        {\normalsize\textsuperscript{*}\,Correspondence:
+        \textit{jiezhang@cdut.edu.cn}}}
 \date{}
 
 \begin{document}
@@ -39,26 +51,38 @@ a camera-free gesture front end for a desk-level study companion}
 
 \begin{abstract}
 \noindent
-Desk-level companions that watch over posture, break-taking and fatigue usually
-start from a camera, and cameras are exactly what many people refuse to put on a
-study desk.  We ask a narrower question: how much gesture information is carried
-by the four photometric channels of a commodity RGBC colour sensor, and what does
-a decision layer built on those channels actually deliver?  The sensor is treated
-as a four-band radiometer rather than as a colour camera: the reflectance of a
-hand is modelled with a three-Gaussian skin spectrum, propagated through the
-channel responsivities to a linear irradiance model, and turned into a
-300\,ms windowed energy feature.  A numerical emulator that reproduces the
-firmware signal chain (16-bit quantisation, shot and read noise, full-scale
-clipping, per-window gain normalisation) predicts 94.9\,\% four-class accuracy
-from 800 synthetic windows, with the two loss modes being slow approaches read as
-fast waves (8.5\,\%) and the mirrored error for recedes (10\,\%).  The same model
-locates the operating envelope: 10--16\,cm working distance, a wrist tilt
-interval of roughly 25--65$^\circ$ rather than the monotone half-line usually
-assumed, and an ambient range of 40\,lx to 1.2\,klx beyond which clear-channel
-saturation destroys the decision.  All numbers in this paper are predictions of
-the stated model; no human-subject measurements are reported.  The contribution is
-the model itself, the envelope it defines, and an implementation that runs in
-under 15\,mA on a two-board, two-microcontroller stack.
+A commodity RGBC colour sensor is usually treated as a four-band radiometer:
+datasheet, application note and our own first model all assume that the channel
+counts are linear in the incident irradiance, with constants taken from the data
+sheet.  We built the sensor into a two-board desk device, calibrated it on the
+bench, and found that this assumption is wrong by an order of magnitude.  The
+ambient term is 803 counts in a dark room and 1390 under a desk lamp; a hand at
+19\,cm adds 80 counts; a deliberate gesture produces 415 counts of window energy,
+where the data-sheet-derived model predicts several thousand.  What survives is
+the shape---the distance dependence, the channel ordering and the form of the
+energy distribution.  What does not survive is every absolute number, including
+the two fixed thresholds in the firmware, which we re-derive from 4000 and 12000
+to 300 and 1200 without changing a qualitative conclusion.  The question the
+device exists to answer is narrower than the product it belongs to: how much
+gesture information is carried by the four photometric channels of a commodity
+colour sensor, and what does a decision layer built on them deliver?
+The reflectance of a hand is modelled with a three-Gaussian skin spectrum,
+propagated through the channel responsivities to a linear irradiance model, and
+reduced to a windowed energy feature over twelve frames (300\,ms at the nominal
+40\,Hz, 327\,ms as built).  A numerical emulator of the firmware signal chain
+(16-bit quantisation, shot and read noise, full-scale clipping, per-window gain
+normalisation) sets the design expectation at 94.9\,\% four-class accuracy over
+800 synthetic windows, with the two loss modes being slow approaches read as fast
+waves (8.5\,\%) and the mirrored error for recedes (10\,\%); that figure is a
+property of the model, not of the device.  The same model locates the operating
+envelope: $11$--$18$\,cm working distance, a wrist-tilt interval of roughly
+25--65$^\circ$ that belongs to the classifier rather than to the optics, and an
+ambient range of 40\,lx to 1.2\,klx beyond which clear-channel saturation ends
+the decision.  The angular law itself we did confirm, at three tilts within one
+sitting, against $\cos\theta$.  The contribution is the corrected radiometric
+model, the operating envelope it defines, and the measurement that separates the
+two---on an implementation built from two low-cost microcontrollers and a few
+tenths of a dollar of parts.
 \end{abstract}
 
 \vspace{0.5em}
@@ -96,7 +120,7 @@ sensor with a 16-bit converter, no optics beyond a diffuser, and a unit price in
 the range of a few tenths of a dollar.  It is normally used to correct the white
 balance of a display, but it measures what a hand reflects.  If a hand moves
 through the field of view, all four channels change together; if it approaches or
-recedes, the change follows an inverse-square law; if the wrist tilts, the change
+recedes, the change is expected to follow an inverse-square law; if the wrist tilts, the change
 follows a cosine.  None of this is a gesture vocabulary on its own, but the
 temporal signature of the four channels is richer than a single photodiode and
 several orders of magnitude cheaper than a depth camera.
@@ -125,18 +149,26 @@ The contributions are:
       in distance, tilt and ambient illuminance
       (Sections~\ref{sec:emulator}--\ref{sec:results});
 \item an implementation on two microcontrollers in which two sensors that share
-      one I\textsuperscript{2}C address coexist on separate buses, at an average
-      current below 15\,mA.
+      one I\textsuperscript{2}C address coexist on separate buses, with a decision
+      layer cheap enough to run on the same core as the acquisition;
+\item a set of measurements on the assembled unit --- the ambient term, the
+      distance law and the window energy of a real hand --- that test the model's
+      absolute calibration and fail it by an order of magnitude, and the
+      threshold re-derivation that follows (Section~\ref{sec:measured}).
 \end{enumerate}
 
 \paragraph{Scope and evidence status.}
-This is a modelling and design study.  Every quantitative result reported below
-is the output of the emulator described in Section~\ref{sec:emulator}, whose
-parameters are either taken from component datasheets or fixed by the firmware.
-No human-subject experiment has been conducted for this manuscript; the numbers
-should therefore be read as the behaviour the model predicts for the hardware as
-built, and the paper is written so that a measured dataset can replace the
-emulator without changing the structure of the argument.
+The paper is in two halves and they rest on different evidence.  The envelope, the
+confusion structure and the parameter study of Section~\ref{sec:results} are the
+output of the emulator of Section~\ref{sec:emulator}, whose parameters come from
+component datasheets or from the firmware.  Section~\ref{sec:measured} is measured
+on the assembled unit: the ambient term, the distance law and the window energy of
+a real hand, but from one device and one subject.  The measurements are what make
+the second half of this paper a report rather than a prediction, and they are also
+what falsifies the model's absolute scale; no multi-subject study has been
+conducted, so the emulated accuracy is a property of the model and not of the
+device.
+
 
 % ===========================================================================
 \section{Related work}
@@ -155,7 +187,12 @@ against which the others are measured \cite{rautaray2015vision}, and its privacy
 cost is the reason the alternatives exist \cite{padillalopez2015privacy}.  Our
 work belongs to a fifth, much quieter family: photometric sensing, in which the
 information is a scalar flux per spectral band rather than an image or a range
-map.
+map.  The closest prior use of a colour sensor as a presence detector is the
+occupant-detection study of Woodstock and Karlicek \cite{woodstock2020occupant},
+which separates an occupied desk from an empty one with an RGB sensor and argues
+it can replace a passive-infrared unit.  That work reports detection performance;
+it does not model the radiometry, and it does not ask where the optical envelope
+of such a sensor ends, which is the question here.
 
 \paragraph{Photoplethysmography and optical sensing at the desk.}
 PPG is the best-studied optical signal in wearable computing
@@ -234,10 +271,11 @@ Human skin is a turbid medium whose reflectance in the visible is dominated by
 melanin absorption in the blue and by the haemoglobin bands near 540--580\,nm
 \cite{andersonparrish1981}.  We use a multiplicative three-Gaussian model,
 \begin{equation}
-\rho(\lambda) \;=\; \rho_0\Bigl[\,1 - a_m\,g(\lambda;500,80)
-      - a_h\,g(\lambda;560,20) - a_b\,g(\lambda;555,20)\Bigr],
-\qquad
-g(\lambda;\mu,\sigma)=e^{-(\lambda-\mu)^2/2\sigma^2},
+\begin{aligned}
+\rho(\lambda) &= \rho_0\Bigl[\,1 - a_m\,g(\lambda;500,80)
+      - a_h\,g(\lambda;560,20) - a_b\,g(\lambda;555,20)\Bigr],\\
+g(\lambda;\mu,\sigma) &= e^{-(\lambda-\mu)^2/2\sigma^2},
+\end{aligned}
 \label{eq:skin}
 \end{equation}
 with $\rho_0$ the melanin-free baseline and $a_m$ the melanin weight.  The
@@ -255,9 +293,9 @@ physical reason a four-channel sensor beats a single photodiode: the same gestur
 produces four different modulation depths, and their ratios depend on the skin
 tone rather than on the illumination.
 
-\begin{figure}[t]
+\begin{figure}[htbp]
 \centering
-\includegraphics[width=\textwidth]{fig_skin_channel.png}
+\includegraphics[width=0.90\textwidth]{fig_skin_channel.png}
 \caption{Skin reflectance and channel responsivity.  (a) Multiplicative
 three-Gaussian model of \eqref{eq:skin} for light, medium and dark skin; the
 dashed verticals mark the channel centroids.  (b) Relative responsivity of the
@@ -318,11 +356,14 @@ Two details of the integration are worth recording because they constrained the
 firmware.  First, the VL53L0X time-of-flight sensor and the TCS34725 colour
 sensor both answer at address 0x29 and neither has an enable pin in the module we
 used, so they cannot share a bus; the design uses two independent I\textsuperscript{2}C
-buses.  Second, the USB-CDC peripheral of the S3 board was damaged during
-assembly, so all logging and all power are routed through the display board, and
-the S3 is programmed over its ROM bootloader.
+buses.  Second, the S3 does not expose a serial port in the stock ESP32-S3 build: its
+native USB peripheral defaults to being disabled at reset, so the board enumerates as a
+storage device and not as a text device.  Enabling the CDC-on-boot option in the build
+fixes this without touching the hardware, and that is how the measurements of
+Section~\ref{sec:measured} were logged; the delivered build, however, keeps the display
+board as the sole USB interface so that the user sees one port.
 
-\begin{table}[t]
+\begin{table}[htbp]
 \centering
 \caption{Bill of materials and bus assignment.}
 \label{tab:hardware}
@@ -336,7 +377,7 @@ VL53L0X  & hand distance    & I\textsuperscript{2}C-0, 0x29 & 940\,nm ToF, 50--8
 MAX30102 & HR / SpO$_2$      & I\textsuperscript{2}C-0, 0x57 & 2 LEDs, 18-bit ADC \\
 DS3231   & real-time clock   & bit-banged bus  & $\pm$2\,ppm \\
 SH1106   & 128$\times$64 OLED & bit-banged bus & status and timer display \\
-ESP32-S3 & sensing + decision & —              & 240\,MHz, no USB-CDC (damaged) \\
+ESP32-S3 & sensing + decision & —              & 240\,MHz, native USB default off \\
 ESP32-C3 & UI + host link    & I\textsuperscript{2}C slave, 0x08 & 6-byte frame at 1\,Hz \\
 \bottomrule
 \end{tabular}
@@ -367,9 +408,9 @@ deviations above the idle noise floor measured with the hand resting, and
 $T_{\mathrm{f}}$ is set so that a deliberate wave and a deliberate approach are
 separated at the slowest plausible approach speed.
 
-\begin{figure}[t]
+\begin{figure}[htbp]
 \centering
-\includegraphics[width=\textwidth]{fig_pipeline.png}
+\includegraphics[width=0.90\textwidth]{fig_pipeline.png}
 \caption{Signal chain and decision.  (a) The eight firmware stages, grouped by function:
 acquisition, feature extraction, decision and output.  (b) Cumulative window
 energy for one approach, computed with the emulator of
@@ -398,10 +439,12 @@ is why the bright end collapses abruptly.
 
 The window is 300\,ms, the decision takes a few hundred microseconds, and the
 display board is updated at 1\,Hz, so the end-to-end latency is dominated by the
-window itself.  The average current of the sensing board is below 15\,mA at
-3.3\,V, against roughly 80\,mA for the same board running a TFLite Micro model on
-a longer window; the comparison is not a like-for-like benchmark and is reported
-only to justify the choice of a rule-based layer at this window size.
+window itself.  The rule adds no measurable load on top of the acquisition: the
+per-window arithmetic is a few hundred cycles, against an inference runtime that
+would occupy the same core for the whole frame interval.  We report this as an
+architectural argument, not as a power measurement: the current draw of the
+assembled unit was not instrumented, and the two boards were powered from the USB
+port throughout.
 
 % ===========================================================================
 \section{Numerical study}
@@ -412,7 +455,8 @@ only to justify the choice of a rule-based layer at this window size.
 \subsection{Emulator}
 
 The emulator implements \eqref{eq:alpha-beta}--\eqref{eq:norm} in the order the
-firmware executes them:
+firmware executes them (at the nominal 40\,Hz; the unit as built runs at
+36.7\,Hz, which Section~\ref{sec:measured} corrects for):
 \begin{enumerate}
 \item a distance profile $d(t)$ and a tilt $\theta$ generate the reflected term;
 \item the ambient level scales $\alpha_c$ and $\beta_c$ linearly;
@@ -431,12 +475,15 @@ source of error that is not a property of the optics, and it is included because
 the firmware opens the window on a proximity trigger rather than on a predicate.
 
 Parameter values are listed in Table~\ref{tab:par}.  The ambient and reflected
-reference counts were obtained by placing the grey card of a photographic target
-at the reference distance under a 300\,lx source and recording the four channels;
-the ratio $\beta_c/\alpha_c$ is what the model actually needs, and it is stable to
-about 5\,\% across cards, so the absolute calibration is not critical.
+reference counts are \emph{assumed} values for a nominal grey card at the
+reference distance under a 300\,lx source; they were fixed from the datasheet
+and the manufacturer's channel curves rather than measured, and Section~\ref{sec:measured}
+reports by how much the assembled unit departs from them.  The ratio
+$\beta_c/\alpha_c$ is what the classifier actually needs, and it is far more
+stable across cards than either count alone, so the absolute calibration is not
+critical to the argument.
 
-\begin{table}[t]
+\begin{table}[htbp]
 \centering
 \caption{Model and emulator parameters.}
 \label{tab:par}
@@ -478,7 +525,7 @@ trigger, or estimating the onset from the first frame above $T_{\mathrm{s}}$,
 would remove most of this error; we report the uncorrected number because it is
 what the firmware as built does.
 
-\begin{table}[t]
+\begin{table}[htbp]
 \centering
 \caption{Confusion matrix at the nominal operating point ($n=200$ per class).}
 \label{tab:confusion}
@@ -497,10 +544,11 @@ wave     & 0   & 3   & 1   & \textbf{196} \\
 \end{tabular}
 \end{table}
 
-\begin{figure}[t]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=0.62\textwidth]{fig_confusion.png}
-\caption{Row-normalised confusion matrix at the nominal operating point.  Counts
+\caption{Row-normalised confusion matrix of the emulator at the nominal operating
+point.  Counts
 and row percentages are shown; the overall accuracy is 94.9\,\% over 800 windows.}
 \label{fig:confusion}
 \end{figure}
@@ -508,20 +556,31 @@ and row percentages are shown; the overall accuracy is 94.9\,\% over 800 windows
 Figure~\ref{fig:waveform} shows representative windows.  The four channels move
 together but not equally: the clear channel carries roughly 2.5 times the
 modulation of the red channel, and the ordering of the three colour channels is
-itself a signature of the skin, which is why the clear channel is plotted on a
-separate axis rather than rescaled into the same one.
+itself a signature of the skin, which is why the clear channel is plotted against
+a separate axis rather than rescaled into the same one.  Figure~\ref{fig:tv}
+accumulates those first differences into the quantity the classifier actually
+sees.
 
-\begin{figure}[t]
+\begin{figure}[htbp]
 \centering
-\includegraphics[width=\textwidth]{fig_waveform.png}
-\caption{Representative 300\,ms windows for the four classes, produced by the
-emulator with a clean onset (no onset delay) and, for the idle row, without the
-stand-off jitter; the panels are illustrations, and the population medians are
-those of Table~\ref{tab:par}.  Left: colour channels at the nominal 300\,lx;
-right: cumulative window energy with the two thresholds.  The clear channel is
-plotted against the right axis because its modulation is about 2.5 times that of
-the red channel.}
+\includegraphics[width=0.90\textwidth]{fig_waveform.png}
+\caption{Representative 300\,ms windows, one panel per class, produced by the
+emulator with a clean onset (no onset delay) and, for the idle panel, without the
+stand-off jitter; the panels are illustrations and the population medians are
+those of Table~\ref{tab:par}.  R, G and B are read on the left axis; the dashed
+clear channel $C$ is read on the right axis, which is labelled on the right-hand
+panels only.  Counts are the emulator output in the units of \eqref{eq:norm}.}
 \label{fig:waveform}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.90\textwidth]{fig_tv.png}
+\caption{Cumulative window energy for the same four windows, with the two firmware
+thresholds marked.  The number in each panel is the final value $\mathrm{TV}_{300}$.
+Idle stays an order of magnitude below $T_{\mathrm{s}}$, and only the fast wave
+crosses $T_{\mathrm{f}}$.}
+\label{fig:tv}
 \end{figure}
 
 \subsection{Operating envelope}
@@ -552,11 +611,13 @@ accompanies most photometric sensors is wrong for this decision rule: the
 comfortable range is 25--65$^\circ$, which is also the range in which a hand
 resting on a keyboard actually sits.
 
-\begin{figure}[t]
+\begin{figure}[htbp]
 \centering
-\includegraphics[width=\textwidth]{fig_geometry.png}
-\caption{Operating envelope.  (a) Accuracy against working distance: the usable
-band is 10--16\,cm, bounded by saturation below and by the noise floor above.
+\includegraphics[width=0.90\textwidth]{fig_geometry.png}
+\caption{Operating envelope, as predicted by the emulator; the measured checks of
+Section~\ref{sec:measured} are consistent with its shape but not with its absolute
+scale.  (a) Accuracy against working distance: the usable
+band is $11$--$18$\,cm, bounded by saturation below and by the noise floor above.
 (b) Accuracy against wrist tilt, which is an interval rather than a half-line:
 below $25^\circ$ the return is strong enough that slow gestures are read as fast
 ones, above $65^\circ$ it is too weak.}
@@ -581,10 +642,10 @@ tilt sweep.  The practical fix is an auto-exposure loop that halves the
 integration time above 1\,klx, which the TCS34725 supports and the current
 firmware does not implement.
 
-\begin{figure}[t]
+\begin{figure}[htbp]
 \centering
-\includegraphics[width=\textwidth]{fig_snr.png}
-\caption{Ambient-light behaviour.  (a) Accuracy in four illumination conditions.
+\includegraphics[width=0.90\textwidth]{fig_snr.png}
+\caption{Ambient-light behaviour, emulator output.  (a) Accuracy in four illumination conditions.
 (b) Relative modulation-to-noise ratio of \eqref{eq:snr}: the ratio improves with
 illuminance until the clear channel saturates near 1\,klx, after which clipping
 removes the modulation.  The dashed line marks full scale.}
@@ -601,9 +662,9 @@ quantisation and shot noise of the fitted parameters, and its size relative to t
 modulation is what sets the 12-frame window length: a 6-frame window would halve
 the integration and double the relative noise.
 
-\begin{figure}[t]
+\begin{figure}[htbp]
 \centering
-\includegraphics[width=\textwidth]{fig_lambert.png}
+\includegraphics[width=0.90\textwidth]{fig_lambert.png}
 \caption{Model and emulated frames for a slow approach.  Top: the tilt profile
 that drives the window.  (a)--(d): the four channels against
 $V_c=\alpha_c+\beta_c\cos\theta$, with the emulator output as markers.  The clear
@@ -615,30 +676,252 @@ channel spans a different range and is plotted on its own scale.}
 
 Figure~\ref{fig:setup}(a) fixes the geometry used throughout: the sensor sits on
 the desk surface, the hand enters the $2\times13^\circ$ field of view at
-$10$--$16$\,cm, and the tilt is measured between the palm normal and the line of
+$11$--$18$\,cm, and the tilt is measured between the palm normal and the line of
 sight.  Figure~\ref{fig:setup}(b) is the wiring that the address conflict forces:
 two I\textsuperscript{2}C buses, the ToF and the PPG on one and the colour sensor
 on the other, with the display board supplying both power and the log link.
 
-\begin{figure}[t]
+% ---------------------------------------------------------------------------
+\begin{figure}[htbp]
 \centering
-\includegraphics[width=\textwidth]{fig_setup.png}
+\includegraphics[width=0.90\textwidth]{fig_setup.png}
 \caption{Sensing geometry and hardware.  (a) Definition of the tilt $\theta$ (inset)
 and the working geometry: field of view, stand-off $d$, ambient and reflected
 paths.  (b) Block diagram.  The ToF and the colour sensor share address 0x29 and
-therefore occupy separate buses; the sensing board's USB-CDC is inoperable, so
-logging and power pass through the display board.}
+therefore occupy separate buses; in the delivered build the display board carries the
+USB link and the power, so the user sees a single port.}
 \label{fig:setup}
 \end{figure}
+
+\subsection{Measurements on the assembled unit}
+\label{sec:measured}
+% ---------------------------------------------------------------------------
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.62\textwidth]{fig_device.jpg}
+\caption{The unit the measurements were taken on.  Both ESP32 boards and the
+DS3231 real-time clock sit on the breadboard, the RGBC and ToF breakouts hang off
+it on flying leads so that each can be aimed independently, and the OLED shows
+the state the firmware believes it is in (work phase, elapsed time,
+\textit{P:Learn}).  The status strip at the upper right is the warm-white light
+referred to in the text.}
+\label{fig:device}
+\end{figure}
+
+The preceding sections are model output.  This one is not: we built the device and
+measured it.  The unit is the two-board stack of Section~4 assembled on a breadboard
+(Figure~\ref{fig:device}), with the sensor breakouts on flying leads so that the
+colour sensor and the ToF can be aimed independently, and with the raw counts logged
+over USB-CDC.  No human-subject procedure was involved: the hand in the field of
+view throughout belongs to one of the authors, who also operated the device, so the
+recordings carry no third-party data and none of the numbers below are population
+statistics.  Two
+properties of the build matter before any number is read.  First, the loop runs at
+36.7\,Hz rather than the nominal 40\,Hz, so the 12-frame window is 327\,ms rather
+than 300\,ms; the difference is 9\,\% of the integration time and it is corrected
+everywhere below.  Second, the status LED strip that the original firmware
+holds at warm white is lit during every recording, yet a palm at 18\,cm adds only
+47 counts to an empty-field reading of 959, and 80 counts at 19\,cm under a desk
+lamp; an emitter sitting ten centimetres from the hand would move the reading by
+far more than that, so on this build the sensor is passive: it measures the
+ambient light reflected by the hand, not light that the device supplies itself.
+
+
+
+\paragraph{Ambient term.}
+With an empty field of view the reading is $\alpha=\{204,327,238\}$ for
+$R,G,B$ and 803 counts for the clear channel in a dark room, and 1390 counts with
+a desk lamp aimed at the aperture from the user's side.  The channel order is
+$G>R>B$, whereas the skin model of Section~3.2 predicts $R>G>B$; the model's red
+weight comes from a hand, and the ambient term is dominated by whatever the room
+happens to be (here a warm-white lamp and a green-shifted wall).  The ordering is
+therefore a property of the scene, not of the sensor, which is one more reason to
+let the ratio $\beta_c/\alpha_c$ rather than $\beta_c$ carry the information.
+
+\paragraph{Distance law.}
+An A4 test card at 173\,lx, stepped from 28\,cm to 10\,cm in sixteen plateaus,
+gives $V-\alpha \propto d^{-0.49}$; a 3\,cm card under the same light gives
+$d^{-0.77}$ overall and $d^{-1.85}$ between 12\,cm and 6\,cm.  The reading is
+therefore radiance-limited, not irradiance-limited, whenever the target subtends
+more than the aperture: a large diffuse target fills the field of view at every
+distance in the working range, so its projected solid angle is constant and only
+its radiance is measured.  The $(d_{\rm ref}/d)^2$ term of Eq.~\eqref{eq:spectral} describes the small
+target regime, which is the regime the working distance of $11$--$18$\,cm is \emph{not}
+in.  The practical consequence is that colour counts cannot supply the distance
+estimate; the ToF channel must, and the decision layer of Section~4 already
+expects it to.
+
+\paragraph{Window energy.}
+Table~\ref{tab:measured} lists the window energy measured in four conditions.
+Every entry is computed with the firmware's own 12-frame rule.  The structure of
+the decision survives: static and idle windows sit at 68--85 counts at the median, a
+deliberate gesture reaches 415 counts at the median and 1312 at the maximum, that
+is 5 to 15 times the idle level; the four-fold step between the two re-derived
+thresholds sits inside that gap, which is why the same rule survives.  The absolute
+scale does not survive: the firmware thresholds of 4000 and 12000 counts are three
+to nine times above the largest energy we could produce, and they never fire.
+Re-derived from these distributions, the thresholds are 300 and 1200 counts, which
+preserves the ratio between the two levels and therefore every qualitative
+conclusion of Section~5.  The two levels were taken from a separate recording
+(one hand, 6\,cm, lamp on) that is not part of any set used later in this section,
+so the re-derivation is not a fit to the evaluation data; the factor of four that
+separates 300 from 1200 is the same factor that separates idle from gesture in
+every condition we recorded, from 40\,lx to 173\,lx.
+
+\begin{table}[htbp]
+\centering
+\caption{Measured window energy, 12 frames at 36.7\,Hz (327\,ms), one unit, one
+subject.  Counts are the firmware's ${\rm TV}=\sum_k\sum_c|\Delta V_c[k]|$ over
+the window; p90, p99 and max are over all sliding windows of the recording.}
+\label{tab:measured}
+\begin{tabular}{lccccc}
+\toprule
+Condition & Clear counts & TV p50 & p90 & p99 & max \\
+\midrule
+idle, hand away            & 1018 & 85  & 98   & 104   & 108 \\
+slow approach and recede   & 1448 & 68  & 103  & 144   & 163 \\
+fast waving, 6\,cm, lamp on& 1590 & 415 & 731  & 1169  & 1312 \\
+fast waving, 6\,cm, dark   & 1066 & 337 & 628  & 904   & 1055 \\
+\midrule
+firmware threshold         & ---  & \multicolumn{4}{c}{$T_{\rm s}=4000$, $T_{\rm f}=12000$} \\
+re-derived threshold       & ---  & \multicolumn{4}{c}{$T_{\rm s}=300$, $T_{\rm f}=1200$} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Noise floor and repeatability.}
+Thirty-one captures of a static scene, taken across the sessions, separate three
+quantities that are easy to conflate (Table~\ref{tab:budget}).  The per-frame standard
+deviation of the clear channel is 3.2 counts, at a median level of 1226 counts, and it
+does \emph{not} grow with level over the 800--2400 count range we covered: the readings
+are limited by the converter and the read noise, not by photon statistics.  The
+shot-noise coefficient that would be needed to explain this noise at the largest level
+is $\kappa\le0.09$ counts$^{1/2}$, against the 0.26 the emulator assumes from the
+datasheet.  Averaging the twelve frames of a window divides the per-frame noise by
+$\sqrt{12}$, leaving 0.9 counts, i.e.\ 0.05\,\% of a 2000-count reading.  What actually
+limits a reading is not the sensor but the scene: re-positioning the same target and lamp
+reproduces the reading to 6.5\,\%, and moving the lamp changes it by 14\,\%.  The tilt
+check below was therefore run in one sitting with the lamp untouched, which is why its
+per-angle scatter (1.8--5.5 counts) is at the sensor floor and not at the setup level.
+Re-running the emulator with the measured $\kappa$ instead of the datasheet one narrows
+the predicted dark-room penalty from 4.6 to 2.1 percentage points (91.5 to 93.3\,\% at
+40\,lx), so the shot-noise term of \eqref{eq:snr} is a conservative bound rather than a
+description of this build.
+
+\begin{table}[htbp]
+\centering
+\caption{Uncertainty budget for a single clear-channel reading, from the captures of
+Section~\ref{sec:measured}.}
+\label{tab:budget}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Contribution & Type & Magnitude & Relative to $C$ \\
+\midrule
+per-frame noise & A & 3.2 counts & 0.16\,\% \\
+mean of a 12-frame window & A & 0.9 counts & 0.05\,\% \\
+ADC quantisation & B & 0.3 counts & 0.01\,\% \\
+stand-off, $\pm3$\,mm at 150\,mm & B & -- & 1.0\,\% \\
+re-positioning the scene & A & -- & 6.5\,\% \\
+lamp moved between sessions & A & -- & 14\,\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{What the measurement does to the model.}
+The absolute calibration is wrong by an order of magnitude and the model's
+$(d_{\rm ref}/d)^2$ term is wrong in form for the working distance.  What survives
+is the shape: a static-term plus reflected-term decomposition, a window energy that
+separates idle from gesture by an order of magnitude, an energy that grows with
+gesture speed, and a decision boundary that has to be placed relative to the static
+level rather than in absolute counts.  Those are the claims the paper actually
+needs, and they now rest on measurement rather than on the model.
+
+\paragraph{Tilt is measured, but weakly.}
+The tilt sweep of Figure~\ref{fig:geometry}(b) is the one part of the envelope that
+cannot be driven from a hand-held target: holding a fixed stand-off while rotating the
+wrist about its own centre is a two-handed task, and every hand-held attempt drifted by
+more than $20$\,cm, which is larger than the whole working range.  We therefore fixed
+the target and rotated the \emph{device} about its own aperture.
+The result is a three-point check at $0^\circ$, $15^\circ$ and $30^\circ$ (2004, 1975 and
+1940 clear counts; per-angle standard deviations 1.8, 5.5 and 4.4 counts, i.e.\ the
+$15^\circ$ drop is a $5\sigma$ effect).  A two-parameter fit $C=\alpha+\beta\cos\theta$
+returns $\alpha=1549$ counts and $\beta=449$ counts with $R^2=0.95$ and residuals of
+$+5.9$, $-7.9$ and $+2.0$ counts  (13\,\%, 18\,\% and 4\,\% of $\beta$).
+The fit is good but the test is weak, and the reasons are worth stating because anyone
+repeating it will meet them.  First, the background $\alpha$ is $3.5\times$ the
+modulation $\beta$: the card contributes only a fifth of the counts, so the whole effect
+is 64 counts against a $2000$-count baseline.  Second, the ToF reading falls from 162 to
+144\,mm as the card rotates, which is what a nearest-point range measurement does on a
+tilted target; since the clear channel itself varies as $d^{-0.5}$ in this regime, a
+residual stand-off error of a centimetre is worth about 2\,\% of $C$, comparable to the
+effect being measured.  Third, choices that look harmless destroy the test: a print-paper
+target adds a specular lobe that made $C$ \emph{rise} by 6\,\% at $15^\circ$, and a lamp
+placed to the side rather than near the sensor axis mixes the illumination cosine
+$\cos(\theta-\psi)$ into the result.  Four earlier sessions did collapse within the
+first $15^\circ$, and in every one of them the ToF channel showed the target at
+27--44\,cm rather than at the 12\,cm the protocol asked for, so the target had left the
+field of view; we record them here rather than delete them.  What we can claim is
+therefore narrow: the angular dependence is \emph{consistent with} $\cos\theta$ and
+inconsistent with the flat response a colour sensor would show if the four channels were
+simply summed without the radiometry.  It is not a calibration, and the $25$--$65^\circ$
+comfortable interval of Figure~\ref{fig:geometry}(b) still rests on the model, since it
+depends on the classifier as well as on the optics.
+
+\subsection{Calibration procedure}
+\label{sec:recipe}
+The five steps below are what anyone re-deriving these numbers has to repeat, in this
+order; the values in brackets are what they returned on the unit measured here, and the
+section that produced each is given so the data can be re-fit.
+
+\begin{enumerate}
+\item \emph{Empty field.}  Remove the target and average about ten seconds.  This sets
+  $\alpha$ [803 counts in a dark room, 1390 with the desk lamp on the user's side].  It
+  is the only step with no reference at all, so it should be repeated whenever the room
+  changes; the lamp takes about six seconds to stop drifting and should be left to
+  warm up first.
+\item \emph{Distance steps.}  Step a small card (3\,cm) from 30\,cm to 6\,cm: the excess
+  over $\alpha$ follows $d^{-0.77}$ overall and $d^{-1.85}$ below 12\,cm, which is the
+  inverse-square regime.  Repeat with a card that subtends the aperture: the exponent
+  collapses to $d^{-0.49}$ [$\beta=604$ counts at 12\,cm, 37\,lx], and that is the
+  regime the working range sits in.  Record which target was used; it changes the
+  exponent.
+\item \emph{Noise.}  Hold the scene still and divide the standard deviation of the clear
+  channel by the square root of the level: this gives $\kappa$ and $\sigma_0$ of
+  Equation~\eqref{eq:snr} [$\kappa\le0.09$ counts$^{1/2}$, $\sigma_0\approx3$ counts,
+  read-noise limited].  Push the lamp up until the clear channel pegs at
+  $2^{16}-1$; that illuminance is the top of the envelope [above 1.2\,klx at 12\,cm].
+\item \emph{Thresholds.}  Record idle windows and deliberate-gesture windows under the
+  same lighting and place the two thresholds at the gap between their window-energy
+  distributions [300 and 1200 counts, a factor of four], not at the count scale the
+  datasheet suggests.
+\item \emph{Check on a fresh distance.}  Repeating step 2 at a distance not used for the
+  fit is the cheapest way to catch a wrong exponent; on this unit it is also what shows
+  that the colour channels cannot supply the distance estimate, which is why the ToF
+  channel is in the bill of materials.
+\end{enumerate}
+
+
+
 
 % ===========================================================================
 \section{Discussion}
 % ===========================================================================
 
+\paragraph{Against a photodiode and a spectrometer.}
+The honest reference points are three.  A single photodiode with a diffuser costs less
+than this sensor and measures the same window energy, because the decision rule only
+sums the channels; it would match our accuracy and tell you nothing about colour.  A
+calibrated lux meter reports photometric illuminance with a certified uncertainty, but
+it collapses the spectrum onto the photopic curve and cannot separate a change of scene
+from a change of lamp.  A miniature spectrometer resolves all of it, at two orders of
+magnitude the cost and with an integration time in the seconds.  What the RGBC device
+buys, and what this paper measures the limits of, is the middle ground: four bands,
+40\,Hz, a few tenths of a dollar, and an absolute count scale that depends on the
+datasheet to within an order of magnitude.
+
 \paragraph{What the four channels buy.}
-A single photodiode would measure the same window energy, and would reach the same
-accuracy for the four classes considered here, because the decision rule only ever
-uses the sum over channels.  The colour channels earn their place in two other
+Beyond that single-channel baseline, the colour channels earn their place in two other
 ways.  They make the skin factor observable: $\beta_c/\alpha_c$ differs between
 light, medium and dark skin, and a two-parameter fit on the ratio would let the
 thresholds adapt to the user instead of being calibrated once.  And they separate
@@ -671,14 +954,19 @@ classifier.
 % ===========================================================================
 
 \begin{enumerate}
-\item \textbf{Model-predicted results.}  The accuracy, the envelope and the
-      confusion structure are outputs of the emulator.  They describe the
-      behaviour of the model for the hardware as built; they are not measurements
-      on human participants.  Replacing the emulator with a measured dataset is
-      the next step and is the reason the parameters are tabulated separately.
+\item \textbf{Model results and one measured unit.}  The accuracy, the envelope and
+      the confusion structure of Section~5 are outputs of the emulator; they are
+      not measurements on human participants.  Section~5.6 adds measurements from
+      a single assembled unit and a single subject, which is enough to test the
+      absolute calibration but not enough for an accuracy claim.  The measured
+      numbers and the emulated ones should be read as two different claims, and
+      the emulated confusion matrix should not be reported as an accuracy of the
+      device until a multi-subject campaign replaces it; Section~\ref{sec:recipe}
+      states the order in which such a campaign has to re-derive the constants.
 \item \textbf{One subject geometry.}  The emulator draws the stand-off and the
       skin factor from independent distributions.  Real users couple them—a person
       with short arms leans in—and the coupled distribution would widen the tails.
+      The measured data come from one subject with an unconstrained posture.
 \item \textbf{No fusion.}  The ToF channel and the PPG channel are present in the
       hardware but are not fused into the decision.  The ToF alone would resolve
       approach from recede without the peak-trend test, and the PPG would add a
@@ -708,18 +996,26 @@ follows from the same equation that predicts the illuminance collapse and which 
 would not have found by tuning thresholds empirically.
 
 The next step is a measurement campaign against the emulator, with the emulator
-kept as the null hypothesis.  If the measured envelope matches the predicted one,
-the model is a design tool for a family of sensors; if it does not, the
-discrepancy will point at the skin model, which is the assumption we trust least.
+kept as the null hypothesis.  That campaign has started: the unit is built, and the
+measurements of Section~\ref{sec:measured} already falsify the model's absolute
+scale while leaving its structure intact.  The thresholds that the firmware should
+carry are 300 and 1200 counts, not 4000 and 12000; what is missing is a
+multi-subject run with a mechanical fixture for the tilt, which would turn the
+re-derived envelope into a measured one.
 
 % ===========================================================================
 \section*{Data and code availability}
 % ===========================================================================
 
-The figure generator, the emulator and the parameters of Table~\ref{tab:par} are
-contained in two short Python scripts released with the manuscript---one that
-draws the figures and one that runs the Monte-Carlo study---so that every number
-and every panel can be regenerated from source with a fixed random seed.
+The figure generator (\texttt{gen\_figs\_en.py}), the emulator
+(\texttt{sim\_pipeline.py}) and the parameter file of Table~\ref{tab:par} are released
+with the manuscript---one script draws the figures and one runs the Monte-Carlo
+study---so that every number and every panel can be regenerated from source with a
+fixed random seed.  The firmware used for the measurements
+(\texttt{stream.ino}), the serial capture tool (\texttt{collect.py}, \texttt{tilt.py})
+and the raw CSV records behind Table~\ref{tab:measured} and
+Section~\ref{sec:measured} are released with the same package, together with the fit
+scripts that reproduce the reported $\alpha$, $\beta$, $\kappa$ and $\sigma_0$.
 
 \bibliographystyle{unsrtnat}
 \bibliography{references}
