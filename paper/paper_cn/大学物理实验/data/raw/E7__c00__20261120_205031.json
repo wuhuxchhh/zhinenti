@@ -1,0 +1,16 @@
+{
+  "exp": "E7",
+  "tag": "c00",
+  "cls": "tilt",
+  "d_cm": null,
+  "theta_deg": 0.0,
+  "lux": null,
+  "subject": "s1",
+  "light": "coaxial",
+  "kind": "run",
+  "file": "E7__c00__20261120_205031.csv",
+  "frames": 440,
+  "duration_s": 12.003,
+  "fps": 36.57,
+  "captured": "20261120_205031"
+}

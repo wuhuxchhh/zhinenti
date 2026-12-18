@@ -1,0 +1,16 @@
+{
+  "exp": "L",
+  "tag": "idle_r1",
+  "cls": "",
+  "d_cm": null,
+  "theta_deg": null,
+  "lux": null,
+  "subject": "s1",
+  "light": "",
+  "kind": "run",
+  "file": "L__idle_r1__20261114_231756.csv",
+  "frames": 736,
+  "duration_s": 20.029,
+  "fps": 36.7,
+  "captured": "20261114_231756"
+}

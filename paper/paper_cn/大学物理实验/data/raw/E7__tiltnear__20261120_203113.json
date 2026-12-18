@@ -1,0 +1,16 @@
+{
+  "exp": "E7",
+  "tag": "tiltnear",
+  "cls": "tilt",
+  "d_cm": null,
+  "theta_deg": null,
+  "lux": null,
+  "subject": "s1",
+  "light": "",
+  "kind": "run",
+  "file": "E7__tiltnear__20261120_203113.csv",
+  "frames": 2391,
+  "duration_s": 65.168,
+  "fps": 36.67,
+  "captured": "20261120_203113"
+}

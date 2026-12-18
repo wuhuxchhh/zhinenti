@@ -1,0 +1,16 @@
+{
+  "exp": "E7",
+  "tag": "d30",
+  "cls": "tilt",
+  "d_cm": null,
+  "theta_deg": 30.0,
+  "lux": null,
+  "subject": "s1",
+  "light": "rework2",
+  "kind": "run",
+  "file": "E7__d30__20261120_205437.csv",
+  "frames": 442,
+  "duration_s": 12.017,
+  "fps": 36.7,
+  "captured": "20261120_205437"
+}

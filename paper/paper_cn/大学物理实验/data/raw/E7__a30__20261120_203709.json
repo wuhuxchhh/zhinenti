@@ -1,0 +1,16 @@
+{
+  "exp": "E7",
+  "tag": "a30",
+  "cls": "tilt",
+  "d_cm": null,
+  "theta_deg": 30.0,
+  "lux": null,
+  "subject": "s1",
+  "light": "",
+  "kind": "run",
+  "file": "E7__a30__20261120_203709.csv",
+  "frames": 441,
+  "duration_s": 11.99,
+  "fps": 36.7,
+  "captured": "20261120_203709"
+}

@@ -1,0 +1,17 @@
+{
+  "subject": "author",
+  "light": "lamp",
+  "cls": "tilt",
+  "theta_deg": 0.0,
+  "d_cm": 20.7,
+  "d_median_mm": 207.0,
+  "c_median": 2766.0,
+  "saturated_frames": 0,
+  "d_ok": true,
+  "notes": "flat card proxy, 12 cm stand-off",
+  "file": "E7__tilt00__20261120_193722.csv",
+  "frames": 551,
+  "duration_s": 14.988,
+  "fps": 36.7,
+  "captured": "20261120_193722"
+}

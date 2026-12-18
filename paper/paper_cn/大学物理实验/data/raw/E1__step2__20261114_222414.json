@@ -1,0 +1,16 @@
+{
+  "exp": "E1",
+  "tag": "step2",
+  "cls": "",
+  "d_cm": null,
+  "theta_deg": null,
+  "lux": null,
+  "subject": "s1",
+  "light": "",
+  "kind": "run",
+  "file": "E1__step2__20261114_222414.csv",
+  "frames": 5510,
+  "duration_s": 150.161,
+  "fps": 36.69,
+  "captured": "20261114_222414"
+}

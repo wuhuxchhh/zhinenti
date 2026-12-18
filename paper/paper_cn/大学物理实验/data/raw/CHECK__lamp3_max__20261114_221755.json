@@ -1,0 +1,16 @@
+{
+  "exp": "CHECK",
+  "tag": "lamp3_max",
+  "cls": "",
+  "d_cm": null,
+  "theta_deg": null,
+  "lux": null,
+  "subject": "s1",
+  "light": "",
+  "kind": "run",
+  "file": "CHECK__lamp3_max__20261114_221755.csv",
+  "frames": 221,
+  "duration_s": 5.996,
+  "fps": 36.69,
+  "captured": "20261114_221755"
+}

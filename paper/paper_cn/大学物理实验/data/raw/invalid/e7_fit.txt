@@ -1,0 +1,18 @@
+E7  tilt sweep -- normalised return vs cos(theta)
+  alpha = 803 counts (dark room),  beta = 604 counts (12 cm)
+
+   theta     C med    (C-a)/b   cos th       fit    err %  frames  sat
+       0    1387.0      0.967    1.000     1.108     12.7     551  0
+      15    1505.0      1.162    0.966     1.112      4.5     520  0
+      30    1591.0      1.305    0.866     1.126     15.9     252  0
+      45    1443.0      1.060    0.707     1.147      7.6     431  0
+
+  fit:  (C-a)/b = -0.134 * cos(theta)    (diffuse illumination, as in (1))
+        intercept +1.242     R^2 = 0.0148     worst relative deviation = 15.9 %
+        (single-cosine R^2 = 0.0148, squared-cosine R^2 = 0.0273)
+
+  reading: R^2 > 0.95 and an intercept near 0 means the angular term is
+  verified and can be written as measured rather than predicted.  A much
+  better cos^2 fit means the lamp, not the room, was doing the
+  illuminating -- keep the lamp for a cos^2 claim or switch it off for a
+  single-cosine claim, and say which in the caption.

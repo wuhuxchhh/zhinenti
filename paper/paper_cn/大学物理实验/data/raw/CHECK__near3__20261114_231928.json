@@ -1,0 +1,16 @@
+{
+  "exp": "CHECK",
+  "tag": "near3",
+  "cls": "",
+  "d_cm": null,
+  "theta_deg": null,
+  "lux": null,
+  "subject": "s1",
+  "light": "",
+  "kind": "run",
+  "file": "CHECK__near3__20261114_231928.csv",
+  "frames": 442,
+  "duration_s": 12.017,
+  "fps": 36.7,
+  "captured": "20261114_231928"
+}

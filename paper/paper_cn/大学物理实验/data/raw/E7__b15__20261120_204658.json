@@ -1,0 +1,16 @@
+{
+  "exp": "E7",
+  "tag": "b15",
+  "cls": "tilt",
+  "d_cm": null,
+  "theta_deg": 15.0,
+  "lux": null,
+  "subject": "s1",
+  "light": "tissue",
+  "kind": "run",
+  "file": "E7__b15__20261120_204658.csv",
+  "frames": 441,
+  "duration_s": 11.99,
+  "fps": 36.7,
+  "captured": "20261120_204658"
+}

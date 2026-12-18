@@ -59,3 +59,13 @@ backups/
 
 # English manuscript figures (used by paper/paper_en/main.tex)
 !paper/paper_en/figs/*.png
+
+# 2026-12-18 整理后的两篇论文：允许提交图、照片与投稿源包
+!paper/paper_cn/**/*.png
+!paper/paper_cn/**/*.jpg
+!paper/paper_rsi/**/*.png
+!paper/paper_rsi/**/*.jpg
+!paper/paper_rsi/**/*.zip
+
+# 本地归档（旧稿、专利、挑战杯等），只留本机，不进入版本库
+archive/

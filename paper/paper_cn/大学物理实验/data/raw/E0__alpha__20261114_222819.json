@@ -1,0 +1,16 @@
+{
+  "exp": "E0",
+  "tag": "alpha",
+  "cls": "",
+  "d_cm": null,
+  "theta_deg": null,
+  "lux": null,
+  "subject": "s1",
+  "light": "",
+  "kind": "run",
+  "file": "E0__alpha__20261114_222819.csv",
+  "frames": 294,
+  "duration_s": 7.985,
+  "fps": 36.69,
+  "captured": "20261114_222819"
+}
